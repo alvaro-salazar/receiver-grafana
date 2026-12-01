@@ -394,6 +394,20 @@ Los dispositivos envían datos en formato JSON con variables arbitrarias. El pay
 - El contexto —país, región, ciudad, equipo, usuario— viaja en el tópico, no
   en el payload: repetirlo en cada mensaje es tráfico tirado
 
+### Si ya tenías datos de una versión anterior
+
+La tabla `data` cambió de clave primaria: antes era solo `unix_time` y ahora
+es `(unix_time, variable_id, device_id)`. Hibernate no reescribe una clave
+primaria existente, de modo que una base de datos creada con la versión
+anterior **no se actualiza sola**. Hay que rehacerla:
+
+    docker compose down -v        # borra los volúmenes, incluidos los datos
+    docker compose up -d
+
+Si los datos anteriores importan, conviene volcarlos antes con `pg_dump`. En
+un laboratorio normalmente no importan: lo que había guardado era, en parte,
+el defecto que esta versión corrige.
+
 ### Cómo se identifica una medición
 
 La tabla `data` tiene clave primaria compuesta por `(unix_time, variable_id,
