@@ -469,6 +469,30 @@ docker compose logs receiver-iot-service
 2. Verifica que el receiver está guardando datos
 3. Revisa la conexión de Grafana a TimescaleDB en "Data Sources"
 
+### El dispositivo aparece en medio del océano
+
+Los paneles de mapa sitúan cada equipo con las coordenadas de la tabla `location`. Esas coordenadas las pide el receptor a un servicio de geocodificación la primera vez que ve una ciudad, y ese servicio es ajeno y puede no contestar. Cuando eso pasa la fila se guarda con latitud y longitud en cero, que es un punto real: el golfo de Guinea, donde se cruzan el meridiano cero y el ecuador.
+
+Comprobar qué hay guardado:
+
+```bash
+docker compose exec timescaledb \
+  psql -U "$DB_USERNAME" -d "$DB_NAME" \
+  -c "SELECT city, latitude, longitude FROM location;"
+```
+
+Dos ceros no exigen tocar nada: el receptor vuelve a pedir las coordenadas cada vez que encuentra una ubicación sin ellas, así que el siguiente mensaje de ese dispositivo corrige la fila. En el registro queda la señal:
+
+```text
+INFO c.d.r.services.LocationService : La ubicacion tulua/valle/co ya tiene coordenadas: 4.08484, -76.19548
+```
+
+Si los ceros persisten mensaje tras mensaje, el contenedor del receptor no tiene salida a internet.
+
+### El mapa sale en negro, sin calles ni ríos
+
+El fondo del mapa son mosaicos que Grafana descarga de internet; los datos vienen de la base de datos pero el dibujo no. Un navegador sin salida a internet muestra el marcador sobre un fondo vacío.
+
 ### Los datos no se guardan
 
 1. Verifica que los tópicos MQTT siguen el formato correcto
