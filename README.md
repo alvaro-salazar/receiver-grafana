@@ -326,7 +326,11 @@ Este sistema implementa el modelo de referencia ITU-T Y.4000/Y.2060 para arquite
 
 ### Formato de Tópicos
 
-El servicio escucha tópicos con el patrón: `+/+/+/+/+/+` (acepta tanto `in` como `out`)
+El servicio se suscribe al patrón `+/+/+/+/+/out`, que es el valor de
+`MQTT_TOPIC` en el `.env`. Archiva únicamente lo que los dispositivos
+**publican**; lo que viaja por el canal `/in` son órdenes dirigidas a un
+equipo, y una orden no es una medición. Aunque se ampliara la suscripción,
+el servicio descarta lo que no venga de `/out`.
 
 **Estructura:**
 ```
@@ -384,9 +388,28 @@ Los dispositivos envían datos en formato JSON con variables arbitrarias. El pay
 
 **Importante:**
 - El payload puede contener cualquier variable o combinación de variables
-- No hay un esquema fijo - cada dispositivo puede enviar diferentes mediciones
-- Los valores pueden ser numéricos (enteros o decimales) o strings
-- El sistema almacenará todas las variables recibidas en la base de datos
+- No hay un esquema fijo: cada dispositivo puede enviar diferentes mediciones
+- **Los valores tienen que ser numéricos.** Una variable de texto se omite con
+  un aviso en el registro y el resto del mensaje se archiva igual
+- El contexto —país, región, ciudad, equipo, usuario— viaja en el tópico, no
+  en el payload: repetirlo en cada mensaje es tráfico tirado
+
+### Cómo se identifica una medición
+
+La tabla `data` tiene clave primaria compuesta por `(unix_time, variable_id,
+device_id)`. Un mensaje con varias variables escribe una fila por variable, y
+las tres juntas son lo que distingue una medición de otra. Todas las
+variables de un mismo mensaje comparten `base_time`, porque se midieron a la
+vez: una consulta que cruce temperatura con humedad las encuentra en el mismo
+instante.
+
+Los paneles del tablero buscan la variable **por nombre**, no por número:
+
+    WHERE variable_id = (SELECT id FROM measurement WHERE name = 'temperatura')
+
+Los identificadores de `measurement` se asignan por orden de llegada, de modo
+que consultarlos por número hacía depender el tablero de cuál fue el primer
+mensaje que recibió una base de datos recién creada.
 
 ## Verificación del Sistema
 
